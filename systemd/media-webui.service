@@ -1,0 +1,15 @@
+[Unit]
+Description=Media Player Web Management Interface
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/pi/webapp
+ExecStart=/usr/bin/python3 /home/pi/webapp/app.py
+Restart=always
+RestartSec=5
+Environment=FLASK_ENV=production
+
+[Install]
+WantedBy=multi-user.target

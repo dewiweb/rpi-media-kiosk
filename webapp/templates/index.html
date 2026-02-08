@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Tableau de bord{% endblock %}
+{% block content %}
+<h1>Tableau de bord</h1>
+
+<!-- Status Cards -->
+<div class="grid grid-3">
+    <div class="card">
+        <div class="stat-label">Lecteur</div>
+        <div class="stat-value">
+            {% if player.running %}
+                <span class="badge badge-success"><span class="dot"></span> En lecture</span>
+            {% else %}
+                <span class="badge badge-danger"><span class="dot"></span> Arrêté</span>
+            {% endif %}
+        </div>
+    </div>
+    <div class="card">
+        <div class="stat-label">Clé USB</div>
+        <div class="stat-value">
+            {% if usb.mounted %}
+                <span class="badge badge-success"><span class="dot"></span> Connectée</span>
+            {% else %}
+                <span class="badge badge-warning"><span class="dot"></span> Non détectée</span>
+            {% endif %}
+        </div>
+    </div>
+    <div class="card">
+        <div class="stat-label">Température CPU</div>
+        <div class="stat-value">{{ system.get('cpu_temp', '—') }}</div>
+    </div>
+</div>
+
+<!-- Controls -->
+<div class="card">
+    <div class="card-header">
+        <h2>Contrôles</h2>
+    </div>
+    <div class="btn-group">
+        <form method="POST" action="/control/restart" style="display:inline">
+            <button class="btn btn-success" type="submit">&#9654; Relancer</button>
+        </form>
+        <form method="POST" action="/control/stop" style="display:inline">
+            <button class="btn btn-danger" type="submit">&#9632; Arrêter</button>
+        </form>
+        <form method="POST" action="/control/play-local" style="display:inline">
+            <button class="btn btn-primary" type="submit">&#128194; Lire dossier local</button>
+        </form>
+        <form method="POST" action="/control/reboot" style="display:inline"
+              onsubmit="return confirm('Redémarrer le Raspberry Pi ?')">
+            <button class="btn btn-warning" type="submit">&#8635; Redémarrer RPi</button>
+        </form>
+    </div>
+</div>
+
+<!-- System Info -->
+<div class="grid grid-2">
+    <div class="card">
+        <h2>Système</h2>
+        <table style="width:100%; font-size:0.875rem;">
+            <tr><td class="stat-label">Uptime</td><td>{{ system.get('uptime', '—') }}</td></tr>
+            <tr><td class="stat-label">RAM</td><td>{{ system.get('ram_used', '?') }} / {{ system.get('ram_total', '?') }}</td></tr>
+            <tr><td class="stat-label">Disque</td><td>{{ system.get('disk_used', '?') }} / {{ system.get('disk_total', '?') }}</td></tr>
+            <tr><td class="stat-label">IP</td><td>{{ system.get('ip', '—') }}</td></tr>
+        </table>
+    </div>
+    <div class="card">
+        <h2>Clé USB</h2>
+        {% if usb.mounted %}
+            <table style="width:100%; font-size:0.875rem;">
+                <tr><td class="stat-label">Périphérique</td><td>{{ usb.get('device', '?') }}</td></tr>
+                <tr><td class="stat-label">Taille</td><td>{{ usb.get('size', '?') }}</td></tr>
+                <tr><td class="stat-label">Utilisé</td><td>{{ usb.get('used', '?') }}</td></tr>
+                <tr><td class="stat-label">Fichiers média</td><td>{{ usb.files|length }} fichier(s)</td></tr>
+            </table>
+        {% else %}
+            <p style="color: var(--text-muted); font-size: 0.875rem;">Aucune clé USB détectée.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Configuration Summary -->
+<div class="card">
+    <h2>Configuration actuelle</h2>
+    <div class="grid grid-3" style="font-size:0.875rem;">
+        <div>
+            <span class="stat-label">Intervalle</span><br>
+            <strong>{{ config.settings.slide_interval }}s</strong>
+        </div>
+        <div>
+            <span class="stat-label">Boucle</span><br>
+            <strong>{{ "Oui" if config.settings.loop_playback else "Non" }}</strong>
+        </div>
+        <div>
+            <span class="stat-label">Résolution</span><br>
+            <strong>{{ config.display.resolution }}</strong>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Logs -->
+<div class="card">
+    <div class="card-header">
+        <h2>Logs récents</h2>
+        <a href="/logs" class="btn btn-sm btn-primary">Voir tout</a>
+    </div>
+    <div class="log-viewer" id="log-viewer">{% for line in logs %}{{ line }}
+{% endfor %}</div>
+</div>
+
+<script>
+// Auto-refresh logs every 5 seconds
+setInterval(function() {
+    fetch('/api/logs?n=20')
+        .then(r => r.json())
+        .then(data => {
+            const viewer = document.getElementById('log-viewer');
+            viewer.textContent = data.logs.join('\n');
+            viewer.scrollTop = viewer.scrollHeight;
+        })
+        .catch(() => {});
+}, 5000);
+</script>
+{% endblock %}

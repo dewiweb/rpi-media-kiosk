@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Media Player</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #000; cursor: none; }
+#player { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
+#video-container, #image-container, #converting-screen { display: none; width: 100%; height: 100%; }
+#video-player { width: 100%; height: 100%; object-fit: contain; background: #000; }
+#idle-screen { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: #555; font-family: sans-serif; font-size: 1.5rem; }
+#converting-screen, #scanning-screen { display: none; flex-direction: column; align-items: center; justify-content: center; color: #888; font-family: sans-serif; font-size: 1.2rem; }
+#converting-screen .spinner, #scanning-screen .spinner { width: 48px; height: 48px; border: 4px solid #333; border-top-color: #aaa; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 1rem; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#image-container { display: none; align-items: center; justify-content: center; background: #000; position: relative; }
+#image-container img { position: absolute; width: 100%; height: 100%; object-fit: contain; transition: opacity 0.5s ease; }
+#image-container img.hidden { opacity: 0; }
+#image-container img.visible { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="player">
+    <div id="idle-screen">En attente de m&eacute;dia...</div>
+    <div id="converting-screen">
+        <div class="spinner"></div>
+        <div id="converting-text">Conversion en cours...</div>
+    </div>
+    <div id="scanning-screen">
+        <div class="spinner"></div>
+        <div id="scanning-text">Clé USB détectée, analyse...</div>
+    </div>
+    <div id="video-container">
+        <video id="video-player" autoplay></video>
+    </div>
+    <div id="image-container">
+        <img id="img-a" class="visible" alt="">
+        <img id="img-b" class="hidden" alt="">
+    </div>
+</div>
+
+<script>
+const POLL_INTERVAL = 2000;
+let currentTimestamp = 0;
+let currentType = null;
+let imageList = [];
+let imageIndex = 0;
+let imageTimer = null;
+let slideInterval = 5;
+let activeImg = 'a';
+let paused = false;
+
+function hideAll() {
+    document.getElementById('idle-screen').style.display = 'none';
+    document.getElementById('converting-screen').style.display = 'none';
+    document.getElementById('scanning-screen').style.display = 'none';
+    document.getElementById('video-container').style.display = 'none';
+    document.getElementById('image-container').style.display = 'none';
+    const vid = document.getElementById('video-player');
+    vid.pause(); vid.src = '';
+    if (imageTimer) { clearInterval(imageTimer); imageTimer = null; }
+    imageList = [];
+    imageIndex = 0;
+    paused = false;
+}
+
+function showIdle() {
+    hideAll();
+    document.getElementById('idle-screen').style.display = 'flex';
+    currentType = null;
+}
+
+function showConverting(filename) {
+    hideAll();
+    currentType = 'converting';
+    document.getElementById('converting-screen').style.display = 'flex';
+    document.getElementById('converting-text').textContent =
+        'Conversion de ' + (filename || '...') + ' en cours...';
+}
+
+function showScanning(filename) {
+    hideAll();
+    currentType = 'scanning';
+    document.getElementById('scanning-screen').style.display = 'flex';
+    document.getElementById('scanning-text').textContent =
+        filename || 'Clé USB détectée, analyse en cours...';
+}
+
+// --- VIDEO ---
+function playVideo(url, loop) {
+    hideAll();
+    currentType = 'video';
+    const container = document.getElementById('video-container');
+    const vid = document.getElementById('video-player');
+    container.style.display = 'block';
+    vid.src = url;
+    vid.loop = loop !== false;
+    vid.play().catch(e => console.error('Video play error:', e));
+}
+
+// --- IMAGE SLIDESHOW (also used for PDF/PPTX slides) ---
+// Preload cache: use off-screen Image objects, never the DOM <img> elements
+let preloadCache = {};
+
+function preloadImage(url) {
+    if (!preloadCache[url]) {
+        const img = new Image();
+        img.src = url;
+        preloadCache[url] = img;
+    }
+}
+
+function playImages(urls, interval) {
+    hideAll();
+    currentType = 'image';
+    imageList = urls;
+    imageIndex = 0;
+    activeImg = 'a';
+    preloadCache = {};
+
+    const container = document.getElementById('image-container');
+    container.style.display = 'flex';
+
+    const imgA = document.getElementById('img-a');
+    const imgB = document.getElementById('img-b');
+    imgA.src = imageList[0];
+    imgA.className = 'visible';
+    imgB.className = 'hidden';
+    imgB.removeAttribute('src');
+
+    // Preload next few images in background
+    for (let i = 1; i < Math.min(3, imageList.length); i++) {
+        preloadImage(imageList[i]);
+    }
+
+    if (imageList.length > 1) {
+        startSlideTimer(interval);
+    }
+}
+
+function startSlideTimer(interval) {
+    if (imageTimer) { clearInterval(imageTimer); imageTimer = null; }
+    imageTimer = setInterval(() => advanceSlide(), (interval || 5) * 1000);
+}
+
+function advanceSlide(direction) {
+    if (!imageList.length) return;
+    const dir = direction || 1;
+    imageIndex = (imageIndex + dir + imageList.length) % imageList.length;
+
+    const imgA = document.getElementById('img-a');
+    const imgB = document.getElementById('img-b');
+    const incoming = (activeImg === 'a') ? imgB : imgA;
+    const outgoing = (activeImg === 'a') ? imgA : imgB;
+
+    // Set incoming image src (it's fully hidden at opacity:0)
+    incoming.src = imageList[imageIndex];
+
+    const doCrossfade = () => {
+        incoming.className = 'visible';
+        outgoing.className = 'hidden';
+        activeImg = (activeImg === 'a') ? 'b' : 'a';
+
+        // After fade-out completes, clear the outgoing src to prevent flicker
+        setTimeout(() => {
+            outgoing.removeAttribute('src');
+        }, 550);
+
+        // Preload next image in background
+        const nextIndex = (imageIndex + 1) % imageList.length;
+        preloadImage(imageList[nextIndex]);
+    };
+
+    // Wait for image to be ready before crossfading
+    if (incoming.complete && incoming.naturalWidth > 0) {
+        doCrossfade();
+    } else {
+        incoming.onload = doCrossfade;
+    }
+}
+
+// --- PAUSE / RESUME ---
+// Apply pause/resume locally (no server call)
+function applyPause() {
+    if (paused) return;
+    paused = true;
+    if (currentType === 'video') {
+        document.getElementById('video-player').pause();
+    }
+    if (imageTimer) { clearInterval(imageTimer); imageTimer = null; }
+}
+
+function applyResume() {
+    if (!paused) return;
+    paused = false;
+    if (currentType === 'video') {
+        document.getElementById('video-player').play().catch(() => {});
+    }
+    if (currentType === 'image' && imageList.length > 1) {
+        startSlideTimer(slideInterval);
+    }
+}
+
+// Toggle from local input (keyboard) — notify server
+function togglePause() {
+    if (!currentType || currentType === 'converting') return;
+    if (paused) {
+        applyResume();
+        fetch('/api/resume', {method: 'POST'});
+    } else {
+        applyPause();
+        fetch('/api/pause', {method: 'POST'});
+    }
+}
+
+function stopPlayback() {
+    fetch('/api/stop-player', {method: 'POST'});
+    showIdle();
+}
+
+// --- KEYBOARD CONTROLS ---
+document.addEventListener('keydown', function(e) {
+    switch (e.key) {
+        case ' ':
+            e.preventDefault();
+            togglePause();
+            break;
+        case 'ArrowRight':
+            if (currentType === 'image' && imageList.length > 1) {
+                advanceSlide(1);
+                if (!paused) {
+                    if (imageTimer) clearInterval(imageTimer);
+                    startSlideTimer(slideInterval);
+                }
+            } else if (currentType === 'video') {
+                document.getElementById('video-player').currentTime += 10;
+            }
+            break;
+        case 'ArrowLeft':
+            if (currentType === 'image' && imageList.length > 1) {
+                advanceSlide(-1);
+                if (!paused) {
+                    if (imageTimer) clearInterval(imageTimer);
+                    startSlideTimer(slideInterval);
+                }
+            } else if (currentType === 'video') {
+                document.getElementById('video-player').currentTime -= 10;
+            }
+            break;
+        case 'Escape':
+            stopPlayback();
+            break;
+    }
+});
+
+// --- POLLING ---
+async function pollMedia() {
+    try {
+        const resp = await fetch('/api/current');
+        const data = await resp.json();
+
+        if (data.timestamp !== currentTimestamp) {
+            currentTimestamp = data.timestamp;
+            slideInterval = data.slide_interval || 5;
+            paused = false;
+
+            if (!data.type || data.type === 'none') {
+                showIdle();
+            } else if (data.type === 'scanning') {
+                showScanning(data.file);
+            } else if (data.type === 'converting') {
+                showConverting(data.file);
+            } else if (data.type === 'video') {
+                playVideo(data.url, data.loop);
+            } else if (data.type === 'image') {
+                playImages(data.urls || [data.url], slideInterval);
+            }
+        }
+
+        // Sync pause state from server (e.g. paused via web UI)
+        if (data.type && data.type !== 'none' && data.type !== 'converting'
+            && data.timestamp === currentTimestamp) {
+            if (data.paused && !paused) applyPause();
+            else if (!data.paused && paused) applyResume();
+        }
+    } catch (e) {
+        console.error('Poll error:', e);
+    }
+}
+
+setInterval(pollMedia, POLL_INTERVAL);
+pollMedia();
+</script>
+</body>
+</html>

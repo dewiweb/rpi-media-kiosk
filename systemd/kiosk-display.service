@@ -1,0 +1,18 @@
+[Unit]
+Description=Kiosk Display Server (X11)
+After=systemd-user-sessions.service
+
+[Service]
+Type=simple
+User=pi
+TTYPath=/dev/tty1
+StandardInput=tty
+StandardOutput=journal
+PAMName=login
+ExecStart=/usr/bin/startx /home/pi/.xinitrc -- vt1 -keeptty -nocursor
+Restart=always
+RestartSec=5
+Environment=HOME=/home/pi
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}WiFi{% endblock %}
+{% block content %}
+<h1>Configuration WiFi</h1>
+
+<div class="card">
+    <h2>Point d'accès WiFi</h2>
+    <form method="POST">
+        <div class="grid grid-2">
+            <div class="form-group">
+                <label for="ssid">Nom du réseau (SSID)</label>
+                <input type="text" id="ssid" name="ssid" value="{{ wifi.ssid }}"
+                       maxlength="32" required>
+            </div>
+            <div class="form-group">
+                <label for="password">Mot de passe (min. 8 caractères)</label>
+                <input type="password" id="password" name="password" value="{{ wifi.password }}"
+                       minlength="8" maxlength="63" required>
+                <div style="margin-top:0.35rem;">
+                    <label style="display:inline; cursor:pointer; font-size:0.8rem;">
+                        <input type="checkbox" onclick="
+                            var p = document.getElementById('password');
+                            p.type = p.type === 'password' ? 'text' : 'password';
+                        "> Afficher
+                    </label>
+                </div>
+            </div>
+        </div>
+        <div class="form-group">
+            <label for="channel">Canal WiFi</label>
+            <select id="channel" name="channel">
+                {% for ch in range(1, 14) %}
+                <option value="{{ ch }}" {% if wifi.channel == ch|string %}selected{% endif %}>{{ ch }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Sauvegarder</button>
+        <p style="font-size:0.8rem; color:var(--text-muted); margin-top:0.75rem;">
+            Les changements WiFi nécessitent un redémarrage pour prendre effet.
+        </p>
+    </form>
+</div>
+
+<div class="card">
+    <h2>Informations de connexion</h2>
+    <table style="width:100%; font-size:0.875rem;">
+        <tr><td class="stat-label" style="width:40%;">SSID actuel</td><td><strong>{{ wifi.ssid }}</strong></td></tr>
+        <tr><td class="stat-label">Adresse IP</td><td><strong>192.168.4.1</strong></td></tr>
+        <tr><td class="stat-label">URL interface</td><td><a href="http://192.168.4.1:8080">http://192.168.4.1:8080</a></td></tr>
+        <tr><td class="stat-label">Canal</td><td>{{ wifi.channel }}</td></tr>
+    </table>
+</div>
+{% endblock %}

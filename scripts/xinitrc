@@ -1,0 +1,47 @@
+#!/bin/sh
+# .xinitrc - Kiosk mode with Chromium fullscreen player
+
+# Disable screen blanking and power management
+xset s off
+xset -dpms
+xset s noblank
+
+# Set black background
+xsetroot -solid black
+
+# Hide cursor
+unclutter -idle 1 -root &
+
+# Matchbox window manager (forces all windows fullscreen, no decorations)
+matchbox-window-manager -use_titlebar no -use_cursor no &
+
+# Set HDMI as default audio output
+pactl set-default-sink alsa_output.platform-3f902000.hdmi.hdmi-stereo 2>/dev/null &
+
+# Wait for Flask web server
+sleep 5
+
+# Launch Chromium kiosk in fullscreen
+chromium \
+    --disable-gpu \
+    --disable-software-rasterizer \
+    --disable-gpu-compositing \
+    --noerrdialogs \
+    --disable-infobars \
+    --disable-session-crashed-bubble \
+    --disable-features=TranslateUI,Translate \
+    --disable-translate \
+    --lang=fr \
+    --kiosk \
+    --incognito \
+    --no-first-run \
+    --disable-pinch \
+    --overscroll-history-navigation=0 \
+    --disable-component-update \
+    --js-flags="--max-old-space-size=128" \
+    --disable-dev-shm-usage \
+    --renderer-process-limit=1 \
+    --disable-extensions \
+    http://localhost:8080/player &
+
+wait

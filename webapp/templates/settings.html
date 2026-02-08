@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Paramètres{% endblock %}
+{% block content %}
+<h1>Paramètres</h1>
+<form method="POST">
+    <div class="card">
+        <h2>Diaporama</h2>
+        <div class="grid grid-2">
+            <div class="form-group">
+                <label for="slide_interval">Intervalle entre les slides (secondes)</label>
+                <input type="number" id="slide_interval" name="slide_interval"
+                       value="{{ config.settings.slide_interval }}" min="1" max="120">
+            </div>
+            <div class="form-group">
+                <label for="resolution">Résolution</label>
+                <select id="resolution" name="resolution">
+                    <option value="1920x1080" {% if config.display.resolution == '1920x1080' %}selected{% endif %}>1920x1080 (Full HD)</option>
+                    <option value="1280x720" {% if config.display.resolution == '1280x720' %}selected{% endif %}>1280x720 (HD)</option>
+                    <option value="1024x768" {% if config.display.resolution == '1024x768' %}selected{% endif %}>1024x768</option>
+                    <option value="800x600" {% if config.display.resolution == '800x600' %}selected{% endif %}>800x600</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-group">
+            <label for="background_color">Couleur de fond</label>
+            <input type="text" id="background_color" name="background_color"
+                   value="{{ config.display.background_color }}" placeholder="black">
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Options</h2>
+        <div class="form-check">
+            <input type="checkbox" id="loop_playback" name="loop_playback"
+                   {% if config.settings.loop_playback %}checked{% endif %}>
+            <label for="loop_playback" style="margin:0">Lecture en boucle</label>
+        </div>
+        <div class="form-check">
+            <input type="checkbox" id="fullscreen" name="fullscreen"
+                   {% if config.settings.fullscreen %}checked{% endif %}>
+            <label for="fullscreen" style="margin:0">Plein écran</label>
+        </div>
+        <div class="form-check">
+            <input type="checkbox" id="hide_cursor" name="hide_cursor"
+                   {% if config.settings.hide_cursor %}checked{% endif %}>
+            <label for="hide_cursor" style="margin:0">Masquer le curseur</label>
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Sauvegarder</button>
+</form>
+{% endblock %}

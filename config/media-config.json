@@ -1,0 +1,24 @@
+{
+  "settings": {
+    "slide_interval": 5,
+    "image_formats": ["jpg", "jpeg", "png", "gif", "bmp"],
+    "video_formats": ["mp4", "avi", "mkv", "mov", "wmv", "flv", "webm", "m4v", "mpg", "mpeg"],
+    "presentation_formats": ["pptx", "ppt", "odp"],
+    "document_formats": ["pdf"],
+    "auto_start": true,
+    "loop_playback": true,
+    "fullscreen": true,
+    "hide_cursor": true,
+    "disable_screensaver": true
+  },
+  "paths": {
+    "usb_mount_point": "/media/usb",
+    "temp_dir": "/tmp/media-player",
+    "log_file": "/var/log/media-player.log"
+  },
+  "display": {
+    "resolution": "1920x1080",
+    "orientation": "landscape",
+    "background_color": "black"
+  }
+}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Logs{% endblock %}
+{% block content %}
+<h1>Logs système</h1>
+
+<div class="card">
+    <div class="card-header">
+        <h2>Journal du lecteur média</h2>
+        <div class="btn-group">
+            <button class="btn btn-sm btn-primary" onclick="refreshLogs()">&#8635; Rafraîchir</button>
+            <label class="form-check" style="margin:0; font-size:0.8rem;">
+                <input type="checkbox" id="auto-refresh" checked onchange="toggleAutoRefresh()">
+                <span>Auto (5s)</span>
+            </label>
+        </div>
+    </div>
+    <div class="log-viewer" id="log-viewer" style="max-height:600px;">{% for line in logs %}{{ line }}
+{% endfor %}</div>
+</div>
+
+<script>
+let autoRefreshInterval = null;
+
+function refreshLogs() {
+    fetch('/api/logs?n=200')
+        .then(r => r.json())
+        .then(data => {
+            const viewer = document.getElementById('log-viewer');
+            viewer.textContent = data.logs.join('\n');
+            viewer.scrollTop = viewer.scrollHeight;
+        })
+        .catch(() => {});
+}
+
+function toggleAutoRefresh() {
+    const checked = document.getElementById('auto-refresh').checked;
+    if (checked) {
+        autoRefreshInterval = setInterval(refreshLogs, 5000);
+    } else {
+        clearInterval(autoRefreshInterval);
+    }
+}
+
+// Start auto-refresh
+autoRefreshInterval = setInterval(refreshLogs, 5000);
+// Scroll to bottom on load
+window.addEventListener('load', function() {
+    const viewer = document.getElementById('log-viewer');
+    viewer.scrollTop = viewer.scrollHeight;
+});
+</script>
+{% endblock %}

@@ -1,0 +1,360 @@
+{% extends "base.html" %}
+{% block title %}Fichiers{% endblock %}
+{% block content %}
+<h1>Gestionnaire de m&eacute;dias</h1>
+
+<!-- Now Playing indicator -->
+<div class="card" id="now-playing" style="display:none; border-color: var(--success);">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+        <div>
+            <span class="badge badge-success"><span class="dot"></span> En lecture</span>
+            <span id="now-playing-file" style="margin-left:0.5rem; font-family:monospace; font-size:0.875rem;"></span>
+            <span id="now-playing-type" style="margin-left:0.5rem; color:var(--text-muted); font-size:0.8rem;"></span>
+        </div>
+        <div style="display:flex; gap:0.25rem;">
+            <button class="btn btn-sm btn-warning" id="btn-pause" onclick="pausePlayer()" style="display:none;">&#10074;&#10074; Pause</button>
+            <button class="btn btn-sm btn-success" id="btn-resume" onclick="resumePlayer()" style="display:none;">&#9654; Reprendre</button>
+            <button class="btn btn-sm btn-danger" onclick="stopPlayer()">&#9632; Arr&ecirc;ter</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===================== USB SECTION ===================== -->
+<div id="usb-section" style="display:none;">
+    <h2 style="margin:1.5rem 0 0.75rem; padding-bottom:0.5rem; border-bottom:2px solid #4a9eff; color:#4a9eff;">&#128190; Cl&eacute; USB <span id="usb-info" style="font-size:0.8rem; color:var(--text-muted); font-weight:normal;"></span></h2>
+    <div class="card" id="usb-no-files" style="display:none;">
+        <p style="color:var(--text-muted); font-size:0.875rem;">Aucun fichier m&eacute;dia sur la cl&eacute;.</p>
+    </div>
+    <div class="card" id="usb-folders-card" style="display:none;">
+        <div class="card-header"><h2>Dossiers d'images</h2></div>
+        <ul class="file-list" id="usb-folder-list"></ul>
+    </div>
+    <div class="card" id="usb-files-card" style="display:none;">
+        <div class="card-header"><h2>Fichiers</h2></div>
+        <ul class="file-list" id="usb-file-list"></ul>
+    </div>
+</div>
+
+<!-- ===================== LOCAL SECTION ===================== -->
+<h2 style="margin:1.5rem 0 0.75rem; padding-bottom:0.5rem; border-bottom:2px solid var(--success); color:var(--success);">&#128193; Stockage local</h2>
+
+<div class="card">
+    <h2>Uploader un fichier</h2>
+    <form method="POST" enctype="multipart/form-data" id="upload-form">
+        <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+            <input type="file" name="file" id="file-input"
+                   accept=".pptx,.ppt,.odp,.jpg,.jpeg,.png,.gif,.bmp,.mp4,.avi,.mkv,.mov,.wmv,.flv,.webm,.m4v,.mpg,.mpeg,.pdf">
+            <p style="font-size:2rem; margin-bottom:0.5rem;">&#128228;</p>
+            <p>Cliquez ou glissez un fichier ici</p>
+            <p style="font-size:0.8rem; margin-top:0.5rem;">
+                Formats : PPTX, PPT, ODP, PDF, MP4, AVI, MKV, MOV, WMV, WEBM, JPG, PNG, GIF, BMP
+            </p>
+        </div>
+        <div id="file-name-display" style="margin-top:0.75rem; display:none;">
+            <span id="selected-file" style="font-family:monospace;"></span>
+            <button type="submit" class="btn btn-primary btn-sm" style="margin-left:0.5rem;">Uploader</button>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <h2>Uploader un dossier d'images</h2>
+    <form method="POST" enctype="multipart/form-data" action="/upload-folder" id="folder-form">
+        <div class="upload-zone" id="folder-drop-zone" onclick="document.getElementById('folder-input').click()">
+            <input type="file" name="files" id="folder-input" webkitdirectory multiple
+                   accept=".jpg,.jpeg,.png,.gif,.bmp" style="display:none;">
+            <p style="font-size:2rem; margin-bottom:0.5rem;">&#128193;</p>
+            <p>Cliquez pour choisir un dossier d'images</p>
+            <p style="font-size:0.8rem; margin-top:0.5rem;">JPG, PNG, GIF, BMP</p>
+        </div>
+        <div id="folder-name-display" style="margin-top:0.75rem; display:none;">
+            <span id="selected-folder" style="font-family:monospace;"></span>
+            <button type="submit" class="btn btn-primary btn-sm" style="margin-left:0.5rem;">Uploader le dossier</button>
+        </div>
+    </form>
+</div>
+
+{% if folders %}
+<div class="card">
+    <div class="card-header">
+        <h2>Dossiers d'images locaux</h2>
+    </div>
+    <ul class="file-list">
+        {% for d in folders %}
+        <li>
+            <div style="flex:1; min-width:0;">
+                <span class="file-name">&#128193; {{ d.name }}</span>
+                <span class="file-size" style="margin-left:0.5rem; color:var(--text-muted);">{{ d.count }} images</span>
+            </div>
+            <div style="display:flex; gap:0.25rem; align-items:center;">
+                <button class="btn btn-sm btn-primary" onclick="playFolder('{{ d.name }}')" title="Lire ce dossier">&#9654;</button>
+                <button class="btn btn-sm btn-danger" onclick="deleteFolder('{{ d.name }}')" title="Supprimer">&#10005;</button>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="card-header">
+        <h2>Fichiers locaux</h2>
+        {% if files %}
+        <button class="btn btn-sm btn-success" onclick="playAllImages()">&#9654; Diaporama images</button>
+        {% endif %}
+    </div>
+    {% if files %}
+    <ul class="file-list">
+        {% for f in files %}
+        <li id="file-{{ loop.index }}">
+            <div style="flex:1; min-width:0;">
+                <span class="file-name">{{ f.name }}</span>
+                <span class="file-size" style="margin-left:0.5rem; color:var(--text-muted);">{{ f.size }}</span>
+            </div>
+            <div style="display:flex; gap:0.25rem; align-items:center;">
+                <button class="btn btn-sm btn-primary" onclick="playFile('{{ f.name }}')" title="Lire ce fichier">&#9654;</button>
+                <button class="btn btn-sm btn-danger" onclick="deleteFile('{{ f.name }}')" title="Supprimer">&#10005;</button>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p style="color: var(--text-muted); font-size: 0.875rem;">Aucun fichier dans le dossier local.</p>
+    {% endif %}
+</div>
+
+<script>
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const fileDisplay = document.getElementById('file-name-display');
+const selectedFile = document.getElementById('selected-file');
+
+fileInput.addEventListener('change', function() {
+    if (this.files.length > 0) {
+        selectedFile.textContent = this.files[0].name;
+        fileDisplay.style.display = 'block';
+    }
+});
+
+dropZone.addEventListener('dragover', function(e) {
+    e.preventDefault();
+    this.style.borderColor = 'var(--primary)';
+    this.style.background = 'rgba(59,130,246,0.05)';
+});
+
+dropZone.addEventListener('dragleave', function(e) {
+    e.preventDefault();
+    this.style.borderColor = 'var(--border)';
+    this.style.background = 'transparent';
+});
+
+dropZone.addEventListener('drop', function(e) {
+    e.preventDefault();
+    this.style.borderColor = 'var(--border)';
+    this.style.background = 'transparent';
+    if (e.dataTransfer.files.length > 0) {
+        fileInput.files = e.dataTransfer.files;
+        selectedFile.textContent = e.dataTransfer.files[0].name;
+        fileDisplay.style.display = 'block';
+    }
+});
+
+// Folder upload
+const folderInput = document.getElementById('folder-input');
+const folderDisplay = document.getElementById('folder-name-display');
+const selectedFolder = document.getElementById('selected-folder');
+
+folderInput.addEventListener('change', function() {
+    if (this.files.length > 0) {
+        const path = this.files[0].webkitRelativePath || this.files[0].name;
+        const folderName = path.split('/')[0];
+        const imgCount = Array.from(this.files).filter(f =>
+            /\.(jpe?g|png|gif|bmp)$/i.test(f.name)).length;
+        selectedFolder.textContent = folderName + ' (' + imgCount + ' images)';
+        folderDisplay.style.display = 'block';
+    }
+});
+
+const typeLabels = {video: 'Vidéo', image: 'Image', pdf: 'PDF', converting: 'Conversion...', scanning: 'Scan USB...'};
+
+function updateNowPlaying() {
+    fetch('/api/current').then(r => r.json()).then(data => {
+        const el = document.getElementById('now-playing');
+        const btnPause = document.getElementById('btn-pause');
+        const btnResume = document.getElementById('btn-resume');
+        if (data.type && data.type !== 'none') {
+            el.style.display = 'block';
+            document.getElementById('now-playing-file').textContent = data.file || '';
+            const label = typeLabels[data.type] || data.type;
+            document.getElementById('now-playing-type').textContent =
+                '(' + label + (data.paused ? ' - EN PAUSE' : '') + ')';
+            if (data.type === 'converting' || data.type === 'scanning') {
+                el.style.borderColor = 'var(--warning)';
+                btnPause.style.display = 'none';
+                btnResume.style.display = 'none';
+            } else if (data.paused) {
+                el.style.borderColor = 'var(--warning)';
+                btnPause.style.display = 'none';
+                btnResume.style.display = 'inline-block';
+            } else {
+                el.style.borderColor = 'var(--success)';
+                btnPause.style.display = 'inline-block';
+                btnResume.style.display = 'none';
+            }
+        } else {
+            el.style.display = 'none';
+            btnPause.style.display = 'none';
+            btnResume.style.display = 'none';
+        }
+    }).catch(() => {});
+}
+
+function pausePlayer() {
+    fetch('/api/pause', {method: 'POST'}).then(() => updateNowPlaying());
+}
+
+function resumePlayer() {
+    fetch('/api/resume', {method: 'POST'}).then(() => updateNowPlaying());
+}
+
+function playFile(filename) {
+    fetch('/api/play', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({file: filename})
+    }).then(r => r.json()).then(data => {
+        if (data.error) { alert('Erreur: ' + data.error); }
+        else { updateNowPlaying(); }
+    }).catch(e => alert('Erreur réseau'));
+}
+
+function playAllImages() {
+    fetch('/api/play-all', {method: 'POST'})
+    .then(r => r.json()).then(() => updateNowPlaying())
+    .catch(e => alert('Erreur réseau'));
+}
+
+function stopPlayer() {
+    fetch('/api/stop-player', {method: 'POST'})
+    .then(() => updateNowPlaying());
+}
+
+function playFolder(foldername) {
+    fetch('/api/play-folder', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({folder: foldername})
+    }).then(r => r.json()).then(data => {
+        if (data.error) { alert('Erreur: ' + data.error); }
+        else { updateNowPlaying(); }
+    }).catch(e => alert('Erreur réseau'));
+}
+
+function deleteFile(filename) {
+    if (!confirm('Supprimer ' + filename + ' ?')) return;
+    fetch('/upload/delete/' + encodeURIComponent(filename), {method: 'POST'})
+    .then(() => location.reload());
+}
+
+function deleteFolder(foldername) {
+    if (!confirm('Supprimer le dossier ' + foldername + ' et toutes ses images ?')) return;
+    fetch('/upload/delete-folder/' + encodeURIComponent(foldername), {method: 'POST'})
+    .then(() => location.reload());
+}
+
+function playUsbFile(filename) {
+    fetch('/api/play-usb-file', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({file: filename})
+    }).then(r => r.json()).then(data => {
+        if (data.error) { alert('Erreur: ' + data.error); }
+        else { updateNowPlaying(); }
+    }).catch(e => alert('Erreur r\u00e9seau'));
+}
+
+function playUsbFolder(foldername) {
+    fetch('/api/play-usb-folder', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({folder: foldername})
+    }).then(r => r.json()).then(data => {
+        if (data.error) { alert('Erreur: ' + data.error); }
+        else { updateNowPlaying(); }
+    }).catch(e => alert('Erreur r\u00e9seau'));
+}
+
+function updateUsbInfo() {
+    fetch('/api/usb-info').then(r => r.json()).then(data => {
+        const section = document.getElementById('usb-section');
+        const folderList = document.getElementById('usb-folder-list');
+        const fileList = document.getElementById('usb-file-list');
+        const foldersCard = document.getElementById('usb-folders-card');
+        const filesCard = document.getElementById('usb-files-card');
+        const noFiles = document.getElementById('usb-no-files');
+        const info = document.getElementById('usb-info');
+        if (data.mounted) {
+            section.style.display = 'block';
+            info.textContent = '(' + (data.size || '?') +
+                (data.used ? ', utilis\u00e9: ' + data.used : '') +
+                (data.available ? ', libre: ' + data.available : '') + ')';
+            folderList.innerHTML = '';
+            fileList.innerHTML = '';
+            const hasFolders = data.folders && data.folders.length > 0;
+            const hasFiles = data.files && data.files.length > 0;
+            // Folders
+            if (hasFolders) {
+                foldersCard.style.display = 'block';
+                data.folders.forEach(d => {
+                    const li = document.createElement('li');
+                    li.innerHTML = '<div style="flex:1;min-width:0;">' +
+                        '<span class="file-name">\u{1F4C2} ' + d.name + '</span>' +
+                        '<span class="file-size" style="margin-left:0.5rem;color:var(--text-muted);">' + d.count + ' images</span>' +
+                        '</div>' +
+                        '<div style="display:flex;gap:0.25rem;align-items:center;">' +
+                        '<button class="btn btn-sm btn-primary" onclick="playUsbFolder(\'' + d.name.replace(/'/g, "\\'") + '\')" title="Lire">\u25B6</button>' +
+                        '</div>';
+                    folderList.appendChild(li);
+                });
+            } else {
+                foldersCard.style.display = 'none';
+            }
+            // Files
+            if (hasFiles) {
+                filesCard.style.display = 'block';
+                const exts = {video: ['mp4','avi','mkv','mov','wmv','flv','webm','m4v','mpg','mpeg'],
+                    image: ['jpg','jpeg','png','gif','bmp'],
+                    pptx: ['pptx','ppt','odp'], pdf: ['pdf']};
+                const icons = {video: '\u{1F3AC}', image: '\u{1F5BC}', pptx: '\u{1F4CA}', pdf: '\u{1F4C4}'};
+                data.files.forEach(f => {
+                    const ext = f.split('.').pop().toLowerCase();
+                    let icon = '\u{1F4C1}';
+                    for (const [type, list2] of Object.entries(exts)) {
+                        if (list2.includes(ext)) { icon = icons[type]; break; }
+                    }
+                    const li = document.createElement('li');
+                    li.innerHTML = '<div style="flex:1;min-width:0;">' +
+                        '<span class="file-name">' + icon + ' ' + f + '</span>' +
+                        '</div>' +
+                        '<div style="display:flex;gap:0.25rem;align-items:center;">' +
+                        '<button class="btn btn-sm btn-primary" onclick="playUsbFile(\'' + f.replace(/'/g, "\\'") + '\')" title="Lire">\u25B6</button>' +
+                        '</div>';
+                    fileList.appendChild(li);
+                });
+            } else {
+                filesCard.style.display = 'none';
+            }
+            noFiles.style.display = (!hasFolders && !hasFiles) ? 'block' : 'none';
+        } else {
+            section.style.display = 'none';
+        }
+    }).catch(() => {});
+}
+
+// Update status on page load and periodically
+updateNowPlaying();
+updateUsbInfo();
+setInterval(updateNowPlaying, 5000);
+setInterval(updateUsbInfo, 5000);
+</script>
+{% endblock %}
