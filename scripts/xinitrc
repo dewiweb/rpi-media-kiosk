@@ -42,6 +42,7 @@ chromium \
     --disable-dev-shm-usage \
     --renderer-process-limit=1 \
     --disable-extensions \
+    --autoplay-policy=no-user-gesture-required \
     http://localhost:8080/player &
 
 wait
